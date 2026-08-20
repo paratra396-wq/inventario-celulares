@@ -190,6 +190,7 @@ let saleList = [];
 let inventoryPage = 1;
 const inventoryPerPage = 20;
 let currentUser = null;
+let currentRole = null;
 
 async function loadInventory(){
   const { data, error } = await db.from('equipos').select('*').order('id',{ascending:true});
@@ -198,6 +199,19 @@ async function loadInventory(){
   renderInventory();
 }
 
+async function loadRole(){
+  if(!currentUser) return null;
+  const {data,error}=await db.from('usuarios_roles').select('rol').eq('user_id',currentUser.id).single();
+  if(error || !data){ currentRole=null; return null; }
+  currentRole=data.rol; applyRoleUI(); return currentRole;
+}
+function applyRoleUI(){
+  const invTab=document.getElementById('tabInventario');
+  if(currentRole==='vendedor'){
+    if(invTab) invTab.style.display='none';
+    showScreen('venta');
+  }else if(invTab){ invTab.style.display=''; }
+}
 async function login(){
   const u=document.getElementById('loginUser').value.trim().toLowerCase();
   const p=document.getElementById('loginPass').value;
@@ -207,14 +221,17 @@ async function login(){
   const { data, error } = await db.auth.signInWithPassword({email,password:p});
   if(error){ document.getElementById('loginMsg').textContent='Usuario o contraseña incorrectos.'; return; }
   currentUser=data.user;
+  const role=await loadRole();
+  if(!role){ await db.auth.signOut(); currentUser=null; document.getElementById('loginMsg').textContent='Usuario sin permisos.'; return; }
   document.getElementById('loginScreen').style.display='none';
   document.getElementById('app').style.display='block';
-  await loadInventory();
+  await loadInventory(); applyRoleUI();
 }
 
 async function logout(){
   await db.auth.signOut();
   currentUser=null;
+  currentRole=null;
   inventory=[];
   saleList=[];
   document.getElementById('app').style.display='none';
@@ -237,6 +254,7 @@ function showScreen(name){
 document.getElementById('inventoryForm').addEventListener('submit', async e=>{
   e.preventDefault();
   if(!currentUser){ alert('Debe iniciar sesión.'); return; }
+  if(currentRole!=='admin'){ alert('Solo el administrador puede registrar equipos.'); return; }
   const imei=document.getElementById('imei').value.trim();
   if(inventory.some(x=>x.imei===imei)){ alert('Ese IMEI ya existe.'); return; }
   const compra=Number(document.getElementById('compra').value||0);
@@ -296,7 +314,9 @@ function renderInventory(){
         <td>Bs ${money(x.venta)}</td>
         <td>Bs ${money(ganancia)}</td>
         <td><span class="badge ${x.estado==='Vendido'?'vendido':'disponible'}">${x.estado}</span></td>
-        <td><button class="small-btn primary" onclick="editItem(${x.id})">Editar</button></td>
+        <td>${currentRole==='admin' ? `
+<button class="small-btn primary" onclick="editItem(${x.id})">Editar</button>
+<button class="small-btn danger" onclick="deleteItem(${x.id})">Borrar</button>` : ''}</td>
       </tr>`;
     }).join('');
   }
@@ -320,6 +340,7 @@ function clearInventoryFilters(){
 }
 
 async function editItem(id){
+  if(currentRole!=='admin'){alert('No tiene permiso para editar.');return;}
   const item=inventory.find(x=>x.id===id);
   if(!item) return;
   const equipo=prompt('Equipo:',item.equipo); if(equipo===null)return;
@@ -334,6 +355,14 @@ async function editItem(id){
   await loadInventory();
 }
 
+async function deleteItem(id){
+  if(currentRole!=='admin'){alert('No tiene permiso para borrar.');return;}
+  const item=inventory.find(x=>x.id===id); if(!item)return;
+  if(!confirm(`¿Borrar definitivamente ${item.equipo} - IMEI ${item.imei}?`)) return;
+  const {error}=await db.from('equipos').delete().eq('id',id);
+  if(error){alert('No se pudo borrar: '+error.message);return;}
+  await loadInventory();
+}
 function renderSaleDeviceOptions(){
   const sel=document.getElementById('saleDevice');
   if(!sel) return;
@@ -356,6 +385,7 @@ function fillSaleData(){
 
 document.getElementById('saleForm').addEventListener('submit',async e=>{
   e.preventDefault();
+  if(!['admin','vendedor'].includes(currentRole)){alert('No tiene permiso para vender.');return;}
   const id=Number(document.getElementById('saleDevice').value);
   const item=inventory.find(x=>x.id===id);
   if(!item){alert('Seleccione un dispositivo disponible.');return;}
@@ -502,9 +532,12 @@ renderSaleList();
   const {data:{session}}=await db.auth.getSession();
   if(session?.user){
     currentUser=session.user;
-    document.getElementById('loginScreen').style.display='none';
-    document.getElementById('app').style.display='block';
-    await loadInventory();
+    const role=await loadRole();
+    if(role){
+      document.getElementById('loginScreen').style.display='none';
+      document.getElementById('app').style.display='block';
+      await loadInventory(); applyRoleUI();
+    }else{ await db.auth.signOut(); currentUser=null; currentRole=null; }
   }
 })();
 </script>
