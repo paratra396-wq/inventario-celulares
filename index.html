@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Inventario de Celulares</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Arial,Helvetica,sans-serif;background:#f4f6f8;color:#172033}
+  .app{max-width:900px;margin:auto;min-height:100vh;background:#fff}
+  header{background:#14213d;color:white;padding:18px 16px;position:sticky;top:0;z-index:10}
+  header h1{font-size:20px;margin:0 0 14px}
+  .tabs{display:flex;gap:8px}
+  .tabs button{flex:1;border:0;border-radius:9px;padding:12px 8px;font-weight:700;background:#273653;color:#fff}
+  .tabs button.active{background:#f6b91a;color:#14213d}
+  main{padding:15px}
+  .screen{display:none}
+  .screen.active{display:block}
+  .card{background:white;border:1px solid #e3e7ec;border-radius:14px;padding:14px;margin-bottom:14px;box-shadow:0 4px 14px rgba(0,0,0,.05)}
+  h2{font-size:18px;margin:0 0 12px}
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  .full{grid-column:1/-1}
+  label{display:block;font-size:12px;font-weight:700;margin-bottom:5px;color:#526070}
+  input,select{width:100%;padding:12px;border:1px solid #ccd4df;border-radius:9px;font-size:15px;background:white}
+  .btn{border:0;border-radius:9px;padding:12px 14px;font-weight:700;cursor:pointer}
+  .primary{background:#14213d;color:white}
+  .gold{background:#f6b91a;color:#14213d}
+  .danger{background:#b42318;color:white}
+  .muted{background:#e8edf2;color:#172033}
+  .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .table-wrap{overflow-x:auto;border:1px solid #e1e5ea;border-radius:10px}
+  table{border-collapse:collapse;width:100%;min-width:900px}
+  th,td{padding:10px 8px;border-bottom:1px solid #e7ebef;text-align:left;font-size:13px}
+  th{background:#14213d;color:white;position:sticky;top:0}
+  tr:last-child td{border-bottom:none}
+  .badge{display:inline-block;padding:5px 8px;border-radius:99px;font-size:11px;font-weight:700}
+  .disponible{background:#dcfce7;color:#166534}
+  .vendido{background:#fee2e2;color:#991b1b}
+  .small-btn{border:0;border-radius:7px;padding:7px 9px;font-size:12px;font-weight:700;cursor:pointer}
+  .empty{text-align:center;color:#7b8794;padding:20px}
+  .sale-item{border:1px solid #e2e6eb;border-radius:11px;padding:10px;margin-bottom:8px;display:flex;justify-content:space-between;gap:10px;align-items:center}
+  .sale-item strong{display:block;margin-bottom:4px}
+  .summary{display:flex;justify-content:space-between;align-items:center;font-weight:700;margin-top:12px;padding-top:10px;border-top:1px solid #e2e6eb}
+
+
+  #saleDevice{font-size:12px;padding:8px}
+  .sale-guide{font-size:11px;color:#6b7280;margin-top:4px}
+
+  .compact-form{gap:7px}
+  .compact-form label{font-size:11px;margin-bottom:3px}
+  .compact-form input{padding:9px 10px;font-size:14px;border-radius:8px}
+  #inventoryForm .actions{margin-top:8px}
+  #inventoryForm .btn{padding:10px 12px;width:100%}
+
+  @media(max-width:600px){
+    .grid{grid-template-columns:1fr}
+    .compact-form{grid-template-columns:1fr 1fr;gap:6px}
+    .compact-form > div:first-child{grid-column:1/-1}
+    .full{grid-column:auto}
+    main{padding:10px}
+    .card{padding:10px;margin-bottom:10px;border-radius:10px}
+    h2{font-size:16px;margin-bottom:8px}
+    header{padding:10px}
+    header h1{font-size:17px;margin-bottom:9px}
+    .tabs button{padding:9px 6px;font-size:12px}
+    main{padding:8px}
+    label{font-size:11px}
+    input,select{padding:9px;font-size:14px}
+    th,td{padding:7px 6px;font-size:12px}
+  }
+</style>
+
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#14213d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Inventario">
+<link rel="apple-touch-icon" href="icon-192.png">
+
+</head>
+<body>
+<div id="loginScreen" style="max-width:420px;margin:8vh auto;padding:18px">
+  <div class="card">
+    <h2 style="text-align:center">Inventario de Celulares</h2>
+    <div style="margin-bottom:10px"><label>Usuario</label><input id="loginUser" autocomplete="username" placeholder="Usuario"></div>
+    <div><label>Contraseña</label><input id="loginPass" type="password" autocomplete="current-password" placeholder="Contraseña"></div>
+    <div class="actions"><button class="btn primary" style="width:100%" onclick="login()">Entrar</button></div>
+    <div id="loginMsg" style="font-size:12px;color:#b42318;margin-top:10px;text-align:center"></div>
+  </div>
+</div>
+<div class="app" id="app" style="display:none">
+  <header>
+    <div style="display:flex;justify-content:space-between;align-items:center"><h1>Inventario de Equipos</h1><button class="small-btn muted" onclick="logout()">Salir</button></div>
+    <div class="tabs">
+      <button id="tabInventario" class="active" onclick="showScreen('inventario')">Inventario</button>
+      <button id="tabVenta" onclick="showScreen('venta')">Ventas</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="inventario" class="screen active">
+      <div class="card">
+        <h2>Agregar equipo</h2>
+        <form id="inventoryForm">
+          <div class="grid compact-form">
+            <div><label>Equipo</label><input id="equipo" required placeholder="Ej. iPhone 13 Pro"></div>
+            <div><label>IMEI</label><input id="imei" required inputmode="numeric" placeholder="IMEI"></div>
+            <div><label>Compra</label><input id="compra" type="number" step="0.01" min="0" required placeholder="0.00"></div>
+            <div><label>Técnico *</label><input id="tecnico" type="number" step="0.01" min="0.01" required placeholder="0.00"></div>
+          </div>
+          <div class="actions"><button class="btn primary" type="submit">Guardar equipo</button></div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Inventario</h2>
+        <div class="grid" style="margin-bottom:12px">
+          <div><label>Buscar equipo o IMEI</label><input id="searchInventory" placeholder="Ej. iPhone o 123456..." oninput="inventoryPage=1;renderInventory()"></div>
+          <div><label>Estado</label><select id="filterStatus" onchange="inventoryPage=1;renderInventory()"><option value="">Todos</option><option>Disponible</option><option>Vendido</option></select></div>
+          <div><label>Mes</label><input id="filterMonth" type="month" onchange="inventoryPage=1;renderInventory()"></div>
+          <div style="display:flex;align-items:end"><button class="btn muted" type="button" onclick="clearInventoryFilters()">Limpiar filtros</button></div>
+        </div>
+        <div id="inventorySummary" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>N°</th><th>Equipo</th><th>IMEI</th><th>Compra</th><th>Técnico</th><th>Venta</th><th>Ganancia</th><th>Estado</th><th>Editar</th>
+              </tr>
+            </thead>
+            <tbody id="inventoryBody"></tbody>
+          </table>
+        </div>
+        <div id="inventoryPagination" class="actions" style="justify-content:center"></div>
+      </div>
+    </section>
+
+    <section id="venta" class="screen">
+      <div class="card">
+        <h2>Agregar dispositivo vendido al PDF (requiere Técnico registrado)</h2>
+        <form id="saleForm">
+          <div class="grid">
+            <div>
+              <label>Dispositivo / IMEI / Valor</label>
+              <select id="saleDevice" required onchange="fillSaleData()">
+                <option value="">Seleccionar del inventario...</option>
+              </select>
+              <div class="sale-guide">El valor mostrado es solo una guía: compra + técnico.</div>
+            </div>
+            <div><label>IMEI</label><input id="saleImei" required placeholder="IMEI"></div>
+            <div class="full"><label>Precio</label><input id="salePrice" type="number" step="0.01" min="0" required placeholder="0.00"></div>
+          </div>
+          <div class="actions">
+            <button class="btn primary" type="submit">Agregar a la lista</button>
+            <button class="btn muted" type="button" onclick="clearSaleList()">Limpiar lista</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Equipos que se enviarán</h2>
+        <div id="saleList"></div>
+        <div class="summary"><span>Total equipos: <span id="saleCount">0</span></span><span>Total: Bs <span id="saleTotal">0.00</span></span></div>
+        <div class="actions">
+          <button class="btn gold" onclick="generatePDF()">PDF de esta lista</button>
+        </div>
+        <div style="margin-top:14px;padding-top:12px;border-top:1px solid #e2e6eb">
+          <h2 style="font-size:15px;margin-bottom:8px">PDF por rango de fechas</h2>
+          <div class="grid">
+            <div><label>Desde</label><input id="pdfDesde" type="date"></div>
+            <div><label>Hasta</label><input id="pdfHasta" type="date"></div>
+          </div>
+          <div class="actions">
+            <button class="btn primary" type="button" onclick="generatePDFByDate()">Generar PDF por fechas</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+const SUPABASE_URL = "https://goeqbmxaqteoygrhphzv.supabase.co";
+const SUPABASE_KEY = "sb_publishable_JGV7t7ZHGBk1KPw6Yo4d8A_8vbQuiXg";
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+let inventory = [];
+let saleList = [];
+let inventoryPage = 1;
+const inventoryPerPage = 20;
+let currentUser = null;
+
+async function loadInventory(){
+  const { data, error } = await db.from('equipos').select('*').order('id',{ascending:true});
+  if(error){ alert('Error cargando inventario: '+error.message); return; }
+  inventory = data || [];
+  renderInventory();
+}
+
+async function login(){
+  const u=document.getElementById('loginUser').value.trim().toLowerCase();
+  const p=document.getElementById('loginPass').value;
+  document.getElementById('loginMsg').textContent='';
+  if(!u || !p){ document.getElementById('loginMsg').textContent='Ingrese usuario y contraseña.'; return; }
+  const email = u.includes('@') ? u : `${u}@inventario.local`;
+  const { data, error } = await db.auth.signInWithPassword({email,password:p});
+  if(error){ document.getElementById('loginMsg').textContent='Usuario o contraseña incorrectos.'; return; }
+  currentUser=data.user;
+  document.getElementById('loginScreen').style.display='none';
+  document.getElementById('app').style.display='block';
+  await loadInventory();
+}
+
+async function logout(){
+  await db.auth.signOut();
+  currentUser=null;
+  inventory=[];
+  saleList=[];
+  document.getElementById('app').style.display='none';
+  document.getElementById('loginScreen').style.display='block';
+  document.getElementById('loginPass').value='';
+}
+
+async function saveInventory(){ return true; }
+
+function money(n){ return Number(n || 0).toFixed(2); }
+
+function showScreen(name){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.tabs button').forEach(b=>b.classList.remove('active'));
+  document.getElementById(name).classList.add('active');
+  document.getElementById(name==='inventario'?'tabInventario':'tabVenta').classList.add('active');
+  if(name==='venta') renderSaleDeviceOptions();
+}
+
+document.getElementById('inventoryForm').addEventListener('submit', async e=>{
+  e.preventDefault();
+  if(!currentUser){ alert('Debe iniciar sesión.'); return; }
+  const imei=document.getElementById('imei').value.trim();
+  if(inventory.some(x=>x.imei===imei)){ alert('Ese IMEI ya existe.'); return; }
+  const compra=Number(document.getElementById('compra').value||0);
+  const tecnico=Number(document.getElementById('tecnico').value||0);
+  if(tecnico<=0){ alert('Debe ingresar obligatoriamente el valor del técnico.'); return; }
+  const row={
+    user_id:currentUser.id,
+    equipo:document.getElementById('equipo').value.trim(),
+    imei, compra, tecnico, venta:null, estado:'Disponible'
+  };
+  const { error }=await db.from('equipos').insert(row);
+  if(error){ alert('No se pudo guardar: '+error.message); return; }
+  e.target.reset();
+  await loadInventory();
+});
+
+function renderInventory(){
+  const body = document.getElementById('inventoryBody');
+  const q=(document.getElementById('searchInventory')?.value || '').toLowerCase().trim();
+  const status=document.getElementById('filterStatus')?.value || '';
+  const month=document.getElementById('filterMonth')?.value || '';
+
+  let filtered=inventory.filter(x=>{
+    const matchesQ=!q || String(x.equipo).toLowerCase().includes(q) || String(x.imei).toLowerCase().includes(q);
+    const matchesStatus=!status || x.estado===status;
+    const itemMonth=x.fecha_registro ? String(x.fecha_registro).slice(0,7) : '';
+    const matchesMonth=!month || itemMonth===month;
+    return matchesQ && matchesStatus && matchesMonth;
+  });
+
+  const total=filtered.length;
+  const disponibles=filtered.filter(x=>x.estado==='Disponible').length;
+  const vendidos=filtered.filter(x=>x.estado==='Vendido').length;
+  const summary=document.getElementById('inventorySummary');
+  if(summary) summary.innerHTML=`
+    <span class="badge disponible">Disponibles: ${disponibles}</span>
+    <span class="badge vendido">Vendidos: ${vendidos}</span>
+    <span class="badge" style="background:#e8edf2;color:#172033">Total mostrado: ${total}</span>`;
+
+  const pages=Math.max(1,Math.ceil(total/inventoryPerPage));
+  if(inventoryPage>pages) inventoryPage=pages;
+  const from=(inventoryPage-1)*inventoryPerPage;
+  const pageItems=filtered.slice(from,from+inventoryPerPage);
+
+  if(!pageItems.length){
+    body.innerHTML='<tr><td colspan="9" class="empty">No hay equipos con estos filtros.</td></tr>';
+  } else {
+    body.innerHTML = pageItems.map((x,idx)=>{
+      const originalIndex=inventory.findIndex(y=>y.id===x.id);
+      const ganancia = x.venta ? x.venta - x.compra - x.tecnico : 0;
+      return `<tr>
+        <td>${originalIndex+1}</td>
+        <td>${escapeHtml(x.equipo)}</td>
+        <td>${escapeHtml(x.imei)}</td>
+        <td>Bs ${money(x.compra)}</td>
+        <td>Bs ${money(x.tecnico)}</td>
+        <td>Bs ${money(x.venta)}</td>
+        <td>Bs ${money(ganancia)}</td>
+        <td><span class="badge ${x.estado==='Vendido'?'vendido':'disponible'}">${x.estado}</span></td>
+        <td><button class="small-btn primary" onclick="editItem(${x.id})">Editar</button></td>
+      </tr>`;
+    }).join('');
+  }
+
+  const pg=document.getElementById('inventoryPagination');
+  if(pg){
+    let html=`<button class="btn muted" ${inventoryPage<=1?'disabled':''} onclick="inventoryPage--;renderInventory()">Anterior</button>`;
+    html+=`<span style="padding:12px 6px;font-weight:700">Página ${inventoryPage} de ${pages}</span>`;
+    html+=`<button class="btn muted" ${inventoryPage>=pages?'disabled':''} onclick="inventoryPage++;renderInventory()">Siguiente</button>`;
+    pg.innerHTML=html;
+  }
+  renderSaleDeviceOptions();
+}
+
+function clearInventoryFilters(){
+  document.getElementById('searchInventory').value='';
+  document.getElementById('filterStatus').value='';
+  document.getElementById('filterMonth').value='';
+  inventoryPage=1;
+  renderInventory();
+}
+
+async function editItem(id){
+  const item=inventory.find(x=>x.id===id);
+  if(!item) return;
+  const equipo=prompt('Equipo:',item.equipo); if(equipo===null)return;
+  const imei=prompt('IMEI:',item.imei); if(imei===null)return;
+  const compra=prompt('Compra:',item.compra); if(compra===null)return;
+  const tecnico=prompt('Técnico:',item.tecnico); if(tecnico===null)return;
+  if(Number(tecnico)<=0){alert('El valor del técnico es obligatorio.');return;}
+  const {error}=await db.from('equipos').update({
+    equipo:equipo.trim(),imei:imei.trim(),compra:Number(compra||0),tecnico:Number(tecnico||0)
+  }).eq('id',id);
+  if(error){alert('No se pudo editar: '+error.message);return;}
+  await loadInventory();
+}
+
+function renderSaleDeviceOptions(){
+  const sel=document.getElementById('saleDevice');
+  if(!sel) return;
+  const current=sel.value;
+  sel.innerHTML='<option value="">Seleccionar del inventario...</option>' +
+    inventory.filter(x=>Number(x.tecnico)>0 && x.estado==='Disponible').map(x=>{
+      const invertido=Number(x.compra||0)+Number(x.tecnico||0);
+      return `<option value="${x.id}">${escapeHtml(x.equipo)} — IMEI: ${escapeHtml(x.imei)} — Bs ${money(invertido)}</option>`;
+    }).join('');
+  if([...sel.options].some(o=>o.value===current)) sel.value=current;
+}
+
+function fillSaleData(){
+  const id=Number(document.getElementById('saleDevice').value);
+  const item=inventory.find(x=>x.id===id);
+  if(!item) return;
+  document.getElementById('saleImei').value=item.imei;
+  document.getElementById('salePrice').value=item.venta || '';
+}
+
+document.getElementById('saleForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const id=Number(document.getElementById('saleDevice').value);
+  const item=inventory.find(x=>x.id===id);
+  if(!item){alert('Seleccione un dispositivo disponible.');return;}
+  if(item.estado!=='Disponible'){alert('Este equipo ya fue vendido.');return;}
+  const precio=Number(document.getElementById('salePrice').value||0);
+  if(precio<=0){alert('Ingrese el precio de venta.');return;}
+  const ganancia=precio-Number(item.compra||0)-Number(item.tecnico||0);
+  const {error}=await db.from('equipos').update({
+    venta:precio,estado:'Vendido',fecha_venta:new Date().toISOString()
+  }).eq('id',id);
+  if(error){alert('No se pudo registrar la venta: '+error.message);return;}
+  saleList.push({
+    idInventario:id,dispositivo:item.equipo,imei:item.imei,precio,
+    compra:Number(item.compra||0),tecnico:Number(item.tecnico||0),ganancia
+  });
+  e.target.reset();
+  await loadInventory();
+  renderSaleList();
+});
+
+function renderSaleList(){
+  const box=document.getElementById('saleList');
+  if(!saleList.length){
+    box.innerHTML='<div class="empty">Agrega los equipos que quieres incluir en el PDF.</div>';
+  } else {
+    box.innerHTML=saleList.map((x,i)=>`
+      <div class="sale-item">
+        <div>
+          <strong>${i+1}. ${escapeHtml(x.dispositivo)}</strong>
+          <span>IMEI: ${escapeHtml(x.imei)} · Invertido: Bs ${money(Number(x.compra||0)+Number(x.tecnico||0))} · Venta: Bs ${money(x.precio)} · Ganancia: Bs ${money(x.ganancia)}</span>
+        </div>
+        <button class="small-btn danger" onclick="removeSale(${i})">Quitar</button>
+      </div>`).join('');
+  }
+  document.getElementById('saleCount').textContent=saleList.length;
+  document.getElementById('saleTotal').textContent=money(saleList.reduce((a,b)=>a+b.precio,0));
+}
+
+function removeSale(i){ saleList.splice(i,1); renderSaleList(); }
+function clearSaleList(){ saleList=[]; renderSaleList(); }
+
+function generatePDF(){
+  if(!saleList.length){ alert('Primero agrega al menos un equipo.'); return; }
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+  doc.setFontSize(17);
+  doc.text('EQUIPOS VENDIDOS', 14, 18);
+  doc.setFontSize(10);
+  doc.text('Fecha: ' + new Date().toLocaleDateString('es-BO'), 14, 26);
+  doc.line(14,30,196,30);
+  let y=39;
+  saleList.forEach((x,i)=>{
+    if(y>250){ doc.addPage(); y=20; }
+    doc.setFontSize(11);
+    doc.text(`${i+1}. ${x.dispositivo}`,14,y);
+    doc.setFontSize(10);
+    doc.text(`IMEI: ${x.imei}`,20,y+6);
+    doc.text(`Compra: Bs ${money(x.compra)}`,20,y+12);
+    doc.text(`Tecnico: Bs ${money(x.tecnico)}`,20,y+18);
+    doc.text(`Venta: Bs ${money(x.precio)}`,20,y+24);
+    doc.text(`Ganancia: Bs ${money(x.ganancia)}`,20,y+30);
+    y+=40;
+  });
+  if(y>265){doc.addPage();y=20;}
+  doc.line(14,y,196,y);
+  doc.setFontSize(12);
+  doc.text(`Total equipos: ${saleList.length}`,14,y+9);
+  doc.text(`Total vendido: Bs ${money(saleList.reduce((a,b)=>a+b.precio,0))}`,14,y+17);
+  doc.text(`Ganancia total: Bs ${money(saleList.reduce((a,b)=>a+Number(b.ganancia||0),0))}`,14,y+25);
+  doc.save('equipos-vendidos.pdf');
+}
+
+
+async function generatePDFByDate(){
+  const desde=document.getElementById('pdfDesde').value;
+  const hasta=document.getElementById('pdfHasta').value;
+  if(!desde || !hasta){ alert('Seleccione fecha desde y hasta.'); return; }
+  if(desde>hasta){ alert('La fecha inicial no puede ser mayor que la final.'); return; }
+
+  const inicio=desde+'T00:00:00';
+  const fin=hasta+'T23:59:59';
+
+  const {data,error}=await db.from('equipos')
+    .select('*')
+    .eq('estado','Vendido')
+    .gte('fecha_venta',inicio)
+    .lte('fecha_venta',fin)
+    .order('fecha_venta',{ascending:true});
+
+  if(error){ alert('No se pudo consultar las ventas: '+error.message); return; }
+  if(!data || !data.length){ alert('No hay ventas en ese rango de fechas.'); return; }
+
+  const { jsPDF } = window.jspdf;
+  const doc=new jsPDF();
+  doc.setFontSize(16);
+  doc.text('REPORTE DE VENTAS',14,18);
+  doc.setFontSize(10);
+  doc.text(`Desde: ${desde}   Hasta: ${hasta}`,14,26);
+  doc.line(14,30,196,30);
+
+  let y=39;
+  let totalVenta=0;
+  let totalGanancia=0;
+
+  data.forEach((x,i)=>{
+    if(y>245){ doc.addPage(); y=20; }
+    const compra=Number(x.compra||0);
+    const tecnico=Number(x.tecnico||0);
+    const venta=Number(x.venta||0);
+    const ganancia=venta-compra-tecnico;
+    totalVenta+=venta;
+    totalGanancia+=ganancia;
+
+    doc.setFontSize(11);
+    doc.text(`${i+1}. ${x.equipo}`,14,y);
+    doc.setFontSize(9);
+    doc.text(`IMEI: ${x.imei}`,20,y+6);
+    doc.text(`Compra: Bs ${money(compra)}`,20,y+12);
+    doc.text(`Tecnico: Bs ${money(tecnico)}`,20,y+18);
+    doc.text(`Venta: Bs ${money(venta)}`,20,y+24);
+    doc.text(`Ganancia: Bs ${money(ganancia)}`,20,y+30);
+    if(x.fecha_venta){
+      const f=new Date(x.fecha_venta);
+      doc.text(`Fecha venta: ${f.toLocaleDateString('es-BO')}`,20,y+36);
+    }
+    y+=46;
+  });
+
+  if(y>250){ doc.addPage(); y=20; }
+  doc.line(14,y,196,y);
+  doc.setFontSize(11);
+  doc.text(`Total equipos vendidos: ${data.length}`,14,y+9);
+  doc.text(`Total vendido: Bs ${money(totalVenta)}`,14,y+17);
+  doc.text(`Ganancia total: Bs ${money(totalGanancia)}`,14,y+25);
+  doc.save(`ventas_${desde}_a_${hasta}.pdf`);
+}
+
+function escapeHtml(s){
+  return String(s ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
+}
+
+renderSaleList();
+(async()=>{
+  const {data:{session}}=await db.auth.getSession();
+  if(session?.user){
+    currentUser=session.user;
+    document.getElementById('loginScreen').style.display='none';
+    document.getElementById('app').style.display='block';
+    await loadInventory();
+  }
+})();
+</script>
+
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./service-worker.js')
+      .catch(err => console.log('Service Worker:', err));
+  });
+}
+</script>
+
+</body>
+</html>
