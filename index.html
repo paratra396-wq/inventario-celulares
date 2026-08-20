@@ -92,7 +92,7 @@
 </div>
 <div class="app" id="app" style="display:none">
   <header>
-    <div style="display:flex;justify-content:space-between;align-items:center"><h1>Inventario de Equipos</h1><button class="small-btn muted" onclick="logout()">Salir</button></div>
+    <div style="display:flex;justify-content:space-between;align-items:center"><h1>Inventario de Equipos <span style="font-size:10px;opacity:.65">v3</span></h1><button class="small-btn muted" onclick="logout()">Salir</button></div>
     <div class="tabs">
       <button id="tabInventario" class="active" onclick="showScreen('inventario')">Inventario</button>
       <button id="tabVenta" onclick="showScreen('venta')">Ventas</button>
@@ -127,7 +127,7 @@
           <table>
             <thead>
               <tr>
-                <th>N°</th><th>Equipo</th><th>IMEI</th><th>Compra</th><th>Técnico</th><th>Venta</th><th>Ganancia</th><th>Estado</th><th>Editar</th>
+                <th>N°</th><th>Equipo</th><th>IMEI</th><th>Compra</th><th>Técnico</th><th>Venta</th><th>Ganancia</th><th>Estado</th>
               </tr>
             </thead>
             <tbody id="inventoryBody"></tbody>
@@ -300,7 +300,7 @@ function renderInventory(){
   const pageItems=filtered.slice(from,from+inventoryPerPage);
 
   if(!pageItems.length){
-    body.innerHTML='<tr><td colspan="9" class="empty">No hay equipos con estos filtros.</td></tr>';
+    body.innerHTML='<tr><td colspan="8" class="empty">No hay equipos con estos filtros.</td></tr>';
   } else {
     body.innerHTML = pageItems.map((x,idx)=>{
       const originalIndex=inventory.findIndex(y=>y.id===x.id);
@@ -313,10 +313,14 @@ function renderInventory(){
         <td>Bs ${money(x.tecnico)}</td>
         <td>Bs ${money(x.venta)}</td>
         <td>Bs ${money(ganancia)}</td>
-        <td><span class="badge ${x.estado==='Vendido'?'vendido':'disponible'}">${x.estado}</span></td>
-        <td>${currentRole==='admin' ? `
-<button class="small-btn primary" onclick="editItem(${x.id})">Editar</button>
-<button class="small-btn danger" onclick="deleteItem(${x.id})">Borrar</button>` : ''}</td>
+        <td>
+          <span class="badge ${x.estado==='Vendido'?'vendido':'disponible'}">${x.estado}</span>
+          ${currentRole==='admin' ? `
+          <div style="display:flex;gap:4px;margin-top:6px">
+            <button class="small-btn primary" onclick="editItem(${x.id})">Editar</button>
+            <button class="small-btn danger" onclick="deleteItem(${x.id})">Borrar</button>
+          </div>` : ''}
+        </td>
       </tr>`;
     }).join('');
   }
